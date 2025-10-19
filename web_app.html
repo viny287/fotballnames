@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Футбольные Codenames</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e8ba3 100%);
+            color: white;
+            overflow-x: hidden;
+            min-height: 100vh;
+            padding: 10px;
+        }
+
+        .header {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin: 10px 0;
+            gap: 10px;
+        }
+
+        .team-score {
+            flex: 1;
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: bold;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .team-score.red {
+            background: linear-gradient(135deg, #c92a2a 0%, #e03131 100%);
+        }
+
+        .team-score.blue {
+            background: linear-gradient(135deg, #1864ab 0%, #2b8a3e 100%);
+        }
+
+        .current-turn {
+            padding: 10px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin: 10px 0;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .clue-section {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .clue-display {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 10px 0;
+            color: #ffd43b;
+        }
+
+        .clue-input {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .clue-input input {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .clue-input button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            background: #37b24d;
+            color: white;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            max-width: 600px;
+            margin: 0 auto 20px;
+        }
+
+        .card {
+            aspect-ratio: 1;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            text-align: center;
+            padding: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            word-wrap: break-word;
+            overflow: hidden;
+            position: relative;
+            background: linear-gradient(135deg, #d4a574 0%, #f5deb3 100%);
+            color: #4a3520;
+        }
+
+        .card.spymaster {
+            border: 3px solid gold;
+        }
+
+        .card:hover:not(.revealed) {
+            transform: scale(1.05);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        .card:active:not(.revealed) {
+            transform: scale(0.95);
+        }
+
+        .card.revealed {
+            cursor: default;
+            opacity: 0.9;
+        }
+
+        .card.red {
+            background: linear-gradient(135deg, #c92a2a 0%, #e03131 100%);
+            color: white;
+            border-color: #a61e1e;
+        }
+
+        .card.blue {
+            background: linear-gradient(135deg, #1864ab 0%, #1971c2 100%);
+            color: white;
+            border-color: #0d4a7a;
+        }
+
+        .card.neutral {
+            background: linear-gradient(135deg, #868e96 0%, #adb5bd 100%);
+            color: white;
+            border-color: #495057;
+        }
+
+        .card.assassin {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            color: white;
+            border-color: #000;
+        }
+
+        .card.assassin::before {
+            content: '☠️';
+            font-size: 30px;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #37b24d 0%, #2b8a3e 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #f59f00 0%, #f76707 100%);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #c92a2a 0%, #a61e1e 100%);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .role-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            margin: 5px;
+        }
+
+        .role-badge.spymaster {
+            background: linear-gradient(135deg, #f59f00 0%, #f76707 100%);
+        }
+
+        .role-badge.agent {
+            background: linear-gradient(135deg, #37b24d 0%, #2b8a3e 100%);
+        }
+
+        .game-over {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .game-over-content {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-over-content h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .trophy {
+            font-size: 80px;
+            animation: bounce 1s infinite;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            font-size: 20px;
+        }
+
+        .info-text {
+            text-align: center;
+            padding: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        @media (max-width: 600px) {
+            .card {
+                font-size: 10px;
+                padding: 5px;
+            }
+            
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            .btn {
+                font-size: 14px;
+                padding: 10px 15px;
+            }
+        }
+
+        /* Стиль футбольного поля */
+        .football-field {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.05;
+            pointer-events: none;
+            background: 
+                linear-gradient(to right, transparent 49.5%, white 49.5%, white 50.5%, transparent 50.5%),
+                radial-gradient(circle at center, transparent 60%, white 60%, white 61%, transparent 61%);
+        }
+    </style>
+</head>
+<body>
+    <div class="football-field"></div>
+    
+    <div id="app">
+        <div class="loading">
+            <div>⚽ Загрузка игры...</div>
+        </div>
+    </div>
+
+    <script>
+        // Инициализация Telegram Web App
+        let tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.enableClosingConfirmation();
+
+        // Получение параметров из URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const chatId = urlParams.get('chat_id');
+        const userId = urlParams.get('user_id');
+
+        // Состояние игры
+        let gameState = null;
+        let selectedClue = '';
+        let selectedCount = 0;
+
+        // Функция для отправки данных в бот
+        function sendToBot(data) {
+            data.chat_id = chatId;
+            data.user_id = userId;
+            tg.sendData(JSON.stringify(data));
+        }
+
+        // Функция для обновления состояния игры
+        async function updateGameState() {
+            try {
+                // В реальном приложении здесь будет запрос к серверу
+                // Для демонстрации используем локальное состояние
+                renderGame();
+            } catch (error) {
+                console.error('Error updating game state:', error);
+            }
+        }
+
+        // Создание демо-состояния игры для теста
+        function createDemoGameState() {
+            const words = [
+                "ГОЛ", "ПЕНАЛЬТИ", "ОФСАЙД", "ШТАНГА", "РЕФЕРИ",
+                "КОРНЕР", "ФОРВАРД", "ЗАЩИТНИК", "ВРАТАРЬ", "ПАСС",
+                "ДРИБЛИНГ", "ПЕРЕДАЧА", "УДАР", "ФИНТ", "МЯЧ",
+                "СТАДИОН", "ТАБЛО", "СВИСТОК", "КАРТОЧКА", "ФАНАТ",
+                "ТРЕНЕР", "КАПИТАН", "ТАЙМ", "ВОРОТА", "СЕТКА"
+            ];
+
+            const types = ["RED", "RED", "RED", "RED", "RED", "RED", "RED", "RED", "RED",
+                          "BLUE", "BLUE", "BLUE", "BLUE", "BLUE", "BLUE", "BLUE", "BLUE",
+                          "NEUTRAL", "NEUTRAL", "NEUTRAL", "NEUTRAL", "NEUTRAL", "NEUTRAL", "NEUTRAL",
+                          "ASSASSIN"];
+
+            const cards = words.map((word, index) => ({
+                index: index,
+                word: word,
+                type: types[index],
+                revealed: false
+            }));
+
+            return {
+                cards: cards,
+                current_turn: "RED",
+                player_team: "RED",
+                is_spymaster: false,
+                clue: null,
+                clue_count: 0,
+                guesses_left: 0,
+                game_over: false,
+                winner: null,
+                red_score: 0,
+                blue_score: 0,
+                red_total: 9,
+                blue_total: 8
+            };
+        }
+
+        // Рендеринг игры
+        function renderGame() {
+            // Используем демо-состояние если нет реального
+            if (!gameState) {
+                gameState = createDemoGameState();
+            }
+
+            const app = document.getElementById('app');
+            
+            let html = `
+                <div class="header">
+                    <h1>⚽ Футбольные Codenames</h1>
+                    <div class="score-board">
+                        <div class="team-score red">
+                            🔴 Красные<br>
+                            ${gameState.red_score}/${gameState.red_total}
+                        </div>
+                        <div class="team-score blue">
+                            🔵 Синие<br>
+                            ${gameState.blue_score}/${gameState.blue_total}
+                        </div>
+                    </div>
+                    ${gameState.player_team ? `
+                        <div class="info-text">
+                            Ваша команда: ${gameState.player_team === 'RED' ? '🔴 Красные' : '🔵 Синие'}
+                            <span class="role-badge ${gameState.is_spymaster ? 'spymaster' : 'agent'}">
+                                ${gameState.is_spymaster ? '🕵️ Шпион' : '🎯 Агент'}
+                            </span>
+                        </div>
+                    ` : ''}
+                </div>
+
+                <div class="current-turn">
+                    ${gameState.current_turn === 'RED' ? '🔴' : '🔵'} 
+                    Ход: ${gameState.current_turn === 'RED' ? 'Красные' : 'Синие'}
+                </div>
+            `;
+
+            // Секция подсказки
+            if (gameState.is_spymaster && gameState.current_turn === gameState.player_team && !gameState.clue) {
+                html += `
+                    <div class="clue-section">
+                        <div>🕵️ Дайте подсказку вашей команде</div>
+                        <div class="clue-input">
+                            <input type="text" id="clueWord" placeholder="Слово-подсказка" maxlength="20">
+                            <input type="number" id="clueCount" placeholder="Количество" min="0" max="9" value="1" style="max-width: 80px">
+                            <button onclick="giveClue()">Дать</button>
+                        </div>
+                    </div>
+                `;
+            } else if (gameState.clue) {
+                html += `
+                    <div class="clue-section">
+                        <div>💡 Подсказка шпиона:</div>
+                        <div class="clue-display">${gameState.clue} ${gameState.clue_count}</div>
+                        <div>Осталось попыток: ${gameState.guesses_left}</div>
+                    </div>
+                `;
+            }
+
+            // Игровое поле
+            html += '<div class="game-board">';
+            gameState.cards.forEach(card => {
+                let cardClass = 'card';
+                let cardText = card.word;
+                
+                if (card.revealed) {
+                    cardClass += ' revealed ' + card.type.toLowerCase();
+                } else if (gameState.is_spymaster) {
+                    cardClass += ' spymaster ' + card.type.toLowerCase();
+                }
+                
+                html += `
+                    <div class="${cardClass}" onclick="selectCard(${card.index})" data-index="${card.index}">
+                        ${cardText}
+                    </div>
+                `;
+            });
+            html += '</div>';
+
+            // Кнопки управления
+            if (!gameState.is_spymaster && gameState.current_turn === gameState.player_team && gameState.clue) {
+                html += `
+                    <div class="controls">
+                        <button class="btn btn-secondary" onclick="endTurn()">Завершить ход</button>
+                    </div>
+                `;
+            }
+
+            app.innerHTML = html;
+
+            // Проверка окончания игры
+            if (gameState.game_over) {
+                showGameOver();
+            }
+        }
+
+        // Дать подсказку
+        function giveClue() {
+            const clueWord = document.getElementById('clueWord').value.trim().toUpperCase();
+            const clueCount = parseInt(document.getElementById('clueCount').value);
+
+            if (!clueWord || clueCount < 0 || clueCount > 9) {
+                alert('Введите корректную подсказку!');
+                return;
+            }
+
+            // Проверка, что подсказка не содержит слово с поля
+            const wordOnBoard = gameState.cards.some(card => 
+                card.word === clueWord || clueWord.includes(card.word) || card.word.includes(clueWord)
+            );
+
+            if (wordOnBoard) {
+                alert('Подсказка не должна содержать слова с поля!');
+                return;
+            }
+
+            gameState.clue = clueWord;
+            gameState.clue_count = clueCount;
+            gameState.guesses_left = clueCount + 1;
+
+            sendToBot({
+                action: 'give_clue',
+                clue: clueWord,
+                count: clueCount
+            });
+
+            renderGame();
+        }
+
+        // Выбрать карту
+        function selectCard(index) {
+            const card = gameState.cards[index];
+
+            // Проверки
+            if (card.revealed) return;
+            if (gameState.is_spymaster) {
+                alert('Шпион не может выбирать карты!');
+                return;
+            }
+            if (gameState.current_turn !== gameState.player_team) {
+                alert('Сейчас не ваш ход!');
+                return;
+            }
+            if (gameState.guesses_left <= 0) {
+                alert('У вас не осталось попыток! Завершите ход.');
+                return;
+            }
+
+            // Открываем карту
+            card.revealed = true;
+            gameState.guesses_left--;
+
+            // Определяем результат
+            if (card.type === 'ASSASSIN') {
+                gameState.game_over = true;
+                gameState.winner = gameState.current_turn === 'RED' ? 'BLUE' : 'RED';
+            } else if (card.type === gameState.current_turn) {
+                // Правильная карта
+                if (gameState.current_turn === 'RED') {
+                    gameState.red_score++;
+                    if (gameState.red_score >= gameState.red_total) {
+                        gameState.game_over = true;
+                        gameState.winner = 'RED';
+                    }
+                } else {
+                    gameState.blue_score++;
+                    if (gameState.blue_score >= gameState.blue_total) {
+                        gameState.game_over = true;
+                        gameState.winner = 'BLUE';
+                    }
+                }
+            } else {
+                // Неправильная карта - переключаем ход
+                if (card.type === 'RED') gameState.red_score++;
+                if (card.type === 'BLUE') gameState.blue_score++;
+                switchTurn();
+            }
+
+            sendToBot({
+                action: 'make_guess',
+                card_index: index
+            });
+
+            renderGame();
+        }
+
+        // Завершить ход
+        function endTurn() {
+            switchTurn();
+            sendToBot({
+                action: 'end_turn'
+            });
+            renderGame();
+        }
+
+        // Переключить ход
+        function switchTurn() {
+            gameState.current_turn = gameState.current_turn === 'RED' ? 'BLUE' : 'RED';
+            gameState.clue = null;
+            gameState.clue_count = 0;
+            gameState.guesses_left = 0;
+        }
+
+        // Показать экран окончания игры
+        function showGameOver() {
+            const winnerEmoji = gameState.winner === 'RED' ? '🔴' : '🔵';
+            const winnerText = gameState.winner === 'RED' ? 'Красные' : 'Синие';
+
+            const overlay = document.createElement('div');
+            overlay.className = 'game-over';
+            overlay.innerHTML = `
+                <div class="game-over-content">
+                    <div class="trophy">🏆</div>
+                    <h2>Победа!</h2>
+                    <div style="font-size: 24px; margin: 20px 0;">
+                        ${winnerEmoji} ${winnerText}
+                    </div>
+                    <div style="font-size: 18px; margin: 20px 0;">
+                        Счёт: 🔴 ${gameState.red_score}/${gameState.red_total} - 🔵 ${gameState.blue_score}/${gameState.blue_total}
+                    </div>
+                    <button class="btn btn-primary" onclick="location.reload()">
+                        Новая игра
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+        }
+
+        // Инициализация при загрузке
+        window.onload = function() {
+            renderGame();
+            
+            // Периодическое обновление состояния игры
+            // setInterval(updateGameState, 3000);
+        };
+
+        // Кнопка "Назад" в Telegram
+        tg.BackButton.show();
+        tg.BackButton.onClick(() => {
+            tg.close();
+        });
+    </script>
+</body>
+</html>
